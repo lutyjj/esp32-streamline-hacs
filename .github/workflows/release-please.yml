@@ -30,7 +30,7 @@ jobs:
       # Create the draft release when a release PR merges without also opening
       # a next-version PR: the git tag only exists once the publish job turns
       # the draft into a published release.
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
@@ -39,7 +39,7 @@ jobs:
       # With the default token, CI on the release PR waits for a manual
       # "Approve and run"; set a RELEASE_PLEASE_TOKEN fine-grained PAT to make
       # it start on its own.
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         if: ${{ steps.release.outputs.release_created != 'true' }}
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
