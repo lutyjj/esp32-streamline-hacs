@@ -97,7 +97,7 @@ class StreamLineCoordinator(DataUpdateCoordinator[StreamLineData]):
                 self._settings is None
                 or self._audio_profiles is None
                 or self._settings_poll_count >= SETTINGS_REFRESH_POLLS
-                or (self.data is not None and status.capabilities != self.data.status.capabilities)
+                or (self.data is not None and status.board != self.data.status.board)
             ):
                 self._settings = await self.client.async_get_settings()
                 self._audio_profiles = await self.client.async_get_audio_profiles()

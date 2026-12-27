@@ -20,7 +20,7 @@ class ActiveAudioProfileRequest(BaseModel):
         extra="ignore",
     )
     profile_id: Annotated[
-        str | None, Field(description="Empty returns to custom audio settings.")
+        str | None, Field(description="Null returns to custom audio settings.")
     ] = None
 
 
@@ -47,14 +47,6 @@ class AnalogPassthroughCapability(BaseModel):
     output_line: Annotated[int, Field(ge=0)]
 
 
-class AnalogPassthroughCapabilityStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    label: str
-    output_line: Annotated[int, Field(ge=0)]
-
-
 class AnalogPassthroughSettingsRequest(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -71,13 +63,6 @@ class AnalogPassthroughStatus(BaseModel):
     fault: str | None = None
 
 
-class AudioProfilesSettingsRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    catalog: Annotated[str, Field(description="JSON-encoded `AudioProfileCatalog`.")]
-
-
 class AudioSettings(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -85,18 +70,8 @@ class AudioSettings(BaseModel):
     adc_attenuation_db: Annotated[int, Field(ge=0)]
     input_gain: Annotated[int, Field(ge=0)]
     input_line: Annotated[
-        int,
-        Field(description="Selected input, one of the resolved board's advertised lines.", ge=0),
+        int, Field(description="Selected input, one of the board's input lines.", ge=0)
     ]
-
-
-class AudioSettingsRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    adc_attenuation_db: Annotated[int, Field(ge=0)]
-    input_gain: Annotated[int, Field(ge=0)]
-    input_line: Annotated[int, Field(ge=0)]
 
 
 class AudioStatus(BaseModel):
@@ -113,20 +88,6 @@ class AudioStatus(BaseModel):
 
 class AutoUpdateScheduleRequest(RootModel[Literal["disabled", "daily", "weekly"]]):
     root: Literal["disabled", "daily", "weekly"]
-
-
-class BoardSettingsRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    board_id: str | None = None
-    descriptor: Annotated[
-        str | None,
-        Field(
-            description="JSON-encoded descriptor, capped at 3072 UTF-8 bytes by the device.",
-            max_length=3072,
-        ),
-    ] = None
 
 
 class BootLog(BaseModel):
@@ -196,17 +157,6 @@ class ButtonActionStatus(BaseModel):
     id: str
 
 
-class ButtonCapabilityStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    active_low: bool
-    default_action: ButtonAction
-    gpio: Annotated[int, Field(ge=0)]
-    id: str
-    label: str
-
-
 class ButtonSettingsRequest(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -230,14 +180,6 @@ class CodecSpec(BaseModel):
     i2c_address: Annotated[int, Field(description="7-bit I2C address the codec answers on.", ge=0)]
 
 
-class CodecStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    driver: str
-    i2c_address: Annotated[int, Field(ge=0)]
-
-
 class CoredumpResponse(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -251,6 +193,15 @@ class CoredumpResponse(BaseModel):
     ]
 
 
+class DeviceMode(RootModel[Literal["setup", "recovery", "provisioned"]]):
+    root: Annotated[
+        Literal["setup", "recovery", "provisioned"],
+        Field(
+            description='The boot contract: the one decision made at startup that fixes which\nservices run and who may write until the next reboot.\n\nA state earns a variant here only if it changes the service set or the\ntrust model, and only at boot. Anything that changes at runtime is status\n(`metrics.playing`, `ota.phase`); anything that is a configuration\ndifference reads from config (an empty `target_host` is "no bridge yet",\nnot a mode).'
+        ),
+    ]
+
+
 class DiagnosticsStatus(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -260,11 +211,34 @@ class DiagnosticsStatus(BaseModel):
     reset_reason: str
 
 
+class DiscoveredBridge(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    host: Annotated[str, Field(description="IPv4 address for the stream target host.")]
+    http_port: Annotated[
+        int | None,
+        Field(
+            description="Port of the bridge console and API, when the bridge advertises one.", ge=0
+        ),
+    ] = None
+    name: Annotated[
+        str, Field(description="The bridge's DNS-SD instance name, such as `StreamLine Bridge`.")
+    ]
+    port: Annotated[int, Field(description="PCM port for the stream target port.", ge=0)]
+
+
 class ErrorResponse(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    error: str
+    error: Annotated[str, Field(description="Why the device refused the request.")]
+    field: Annotated[
+        str | None,
+        Field(
+            description="The request field the device refuses, named as the request names it;\nnull when the device names none, as for a body it cannot decode."
+        ),
+    ] = None
 
 
 class FirmwareSettingsRequest(BaseModel):
@@ -283,20 +257,24 @@ class HeapStatus(BaseModel):
         extra="ignore",
     )
     free_bytes: Annotated[int, Field(ge=0)]
-    largest_free_block_bytes: Annotated[int, Field(ge=0)]
-    minimum_free_bytes: Annotated[int, Field(ge=0)]
+    largest_free_block_bytes: Annotated[
+        int,
+        Field(
+            description="Largest single allocation the heap can still satisfy; a fragmentation\nsignal that free bytes alone hides.",
+            ge=0,
+        ),
+    ]
+    minimum_free_bytes: Annotated[
+        int,
+        Field(
+            description="Sum of each heap region's minimum free bytes since boot. Regions may\nreach their minima at different times; this is not an observed total.",
+            ge=0,
+        ),
+    ]
     total_bytes: Annotated[int, Field(ge=0)]
 
 
 class I2cPins(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    scl: Annotated[int, Field(ge=0)]
-    sda: Annotated[int, Field(ge=0)]
-
-
-class I2cPinsStatus(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
@@ -314,30 +292,26 @@ class I2sPins(BaseModel):
     ws: Annotated[int, Field(ge=0)]
 
 
-class I2sPinsStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    bclk: Annotated[int, Field(ge=0)]
-    din: Annotated[int, Field(ge=0)]
-    mclk: Annotated[int, Field(ge=0)]
-    ws: Annotated[int, Field(ge=0)]
+class IndicatorState(RootModel[Literal["setup", "ready", "streaming", "fault"]]):
+    root: Annotated[
+        Literal["setup", "ready", "streaming", "fault"],
+        Field(
+            description="A visible state of the device, rendered by an optional board status light."
+        ),
+    ]
 
 
 class IndicatorStatus(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    available: bool
-    state: str
-
-
-class InputLineStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    label: str
-    line: Annotated[int, Field(ge=0)]
+    available: Annotated[
+        bool,
+        Field(
+            description="A board LED currently renders the device status, so the indicator is\nvisible somewhere."
+        ),
+    ]
+    state: IndicatorState
 
 
 class InputOption(BaseModel):
@@ -346,6 +320,35 @@ class InputOption(BaseModel):
     )
     label: str
     line: Annotated[int, Field(ge=0)]
+
+
+class InstallResult(RootModel[Literal["none", "failed", "installed", "rolled-back"]]):
+    root: Annotated[
+        Literal["none", "failed", "installed", "rolled-back"],
+        Field(description="How the last install ended, as `/api/status` reports it."),
+    ]
+
+
+class InstallUpdateRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    url: Annotated[
+        str | None,
+        Field(
+            description="Address of a custom image to install instead, whatever its version. It\nneeds a signature of the key that the device trusts. Query parameters\nare preserved; userinfo and fragments are rejected.",
+            pattern="^https?://[^/?#@\\s]+(?:[/?][^#\\s]*)?$",
+        ),
+    ] = None
+
+
+class JoinFailure(
+    RootModel[Literal["network-not-found", "credentials-rejected", "security-mismatch", "other"]]
+):
+    root: Annotated[
+        Literal["network-not-found", "credentials-rejected", "security-mismatch", "other"],
+        Field(description="The class of the station's latest join failure."),
+    ]
 
 
 class LedRole(RootModel[Literal["off", "on", "status"]]):
@@ -379,7 +382,127 @@ class LogsResponse(BaseModel):
     previous: BootLog | None = None
 
 
-class MetricsStatus(BaseModel):
+class NameSettingsRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    name: Annotated[
+        str,
+        Field(
+            description="The name in mDNS too, which expects Unicode normalization form C there\n(RFC 6763). The device keeps the text as sent. Empty clears the name.",
+            max_length=32,
+        ),
+    ]
+
+
+class NvsStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    available_entries: Annotated[
+        int,
+        Field(description="Entries still writable for data, excluding reserved bookkeeping.", ge=0),
+    ]
+    total_entries: Annotated[int, Field(ge=0)]
+    used_entries: Annotated[int, Field(ge=0)]
+
+
+class OtaPhase(
+    RootModel[
+        Literal[
+            "idle",
+            "checking",
+            "up-to-date",
+            "update-available",
+            "downloading",
+            "verifying",
+            "installed",
+            "failed",
+        ]
+    ]
+):
+    root: Literal[
+        "idle",
+        "checking",
+        "up-to-date",
+        "update-available",
+        "downloading",
+        "verifying",
+        "installed",
+        "failed",
+    ]
+
+
+class OtaStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    busy: bool
+    bytes_total: Annotated[int, Field(ge=0)]
+    bytes_written: Annotated[int, Field(ge=0)]
+    last_result: Annotated[InstallResult, Field(description="How the last install ended.")]
+    latest_version: str
+    message: str
+    phase: OtaPhase
+    rollback_available: Annotated[
+        bool, Field(description="The inactive slot holds a valid image to roll back into.")
+    ]
+    rollback_version: Annotated[
+        str,
+        Field(
+            description="The version that a rollback would return to; empty when unavailable or\nunreadable."
+        ),
+    ]
+    running_slot: Annotated[
+        str,
+        Field(
+            description="The OTA slot this boot runs from, such as `ota_0`. Booting another image,\nafter an install or a rollback, changes it; a restart keeps it."
+        ),
+    ]
+    signed_updates: Annotated[
+        bool,
+        Field(
+            description="Whether this firmware rejects an over-the-air image that is not signed by\nthe vendor key it trusts. Always true on a signed release build; false on\nan unsigned self-build."
+        ),
+    ]
+    signing_key_sha256: Annotated[
+        str, Field(description="SHA-256 of signature block 0's public key; empty if unreadable.")
+    ]
+
+
+class PinMap(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    i2c: I2cPins
+    i2s: I2sPins
+
+
+class SetupNetworkResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    password: str
+    ssid: str
+
+
+class Severity(RootModel[Literal["ok", "info", "blocking"]]):
+    root: Annotated[
+        Literal["ok", "info", "blocking"],
+        Field(
+            description="How much a check's outcome matters to the user journey. A report's overall\n[`HealthReport::status`] is the worst severity across its checks."
+        ),
+    ]
+
+
+class StreamControlStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    enabled: bool
+
+
+class StreamMetrics(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
@@ -408,99 +531,6 @@ class MetricsStatus(BaseModel):
     tls_handshake_failures_total: Annotated[int, Field(ge=0)]
 
 
-class NameSettingsRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    name: Annotated[str | None, Field(max_length=32)] = None
-
-
-class NvsStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    available_entries: Annotated[int, Field(ge=0)]
-    total_entries: Annotated[int, Field(ge=0)]
-    used_entries: Annotated[int, Field(ge=0)]
-
-
-class OtaStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    busy: bool
-    bytes_total: Annotated[int, Field(ge=0)]
-    bytes_written: Annotated[int, Field(ge=0)]
-    latest_version: str
-    message: str
-    phase: str
-    rollback_available: bool
-    rollback_version: str
-    signed_updates: Annotated[
-        bool,
-        Field(
-            description="Whether this firmware rejects an over-the-air image that is not signed by\nthe vendor key it trusts. Always true on a signed release build; false on\nan unsigned self-build."
-        ),
-    ]
-    signing_key_sha256: Annotated[
-        str, Field(description="SHA-256 of signature block 0's public key; empty if unreadable.")
-    ]
-
-
-class OtaUpdateRequest(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    sha256: Annotated[str | None, Field(pattern="^[0-9A-Fa-f]{64}$")] = None
-    url: Annotated[
-        str | None,
-        Field(
-            description="HTTP(S) download URL. Query parameters are preserved; userinfo and\nfragments are rejected.",
-            pattern="^https?://[^/?#@\\s]+(?:[/?][^#\\s]*)?$",
-        ),
-    ] = None
-
-
-class PinMap(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    i2c: I2cPins
-    i2s: I2sPins
-
-
-class PinMapStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    i2c: I2cPinsStatus
-    i2s: I2sPinsStatus
-
-
-class SetupNetworkResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    password: str
-    ssid: str
-
-
-class Severity(RootModel[Literal["ok", "info", "blocking"]]):
-    root: Annotated[
-        Literal["ok", "info", "blocking"],
-        Field(
-            description="How much a check's outcome matters to the user journey. A report's overall\n[`HealthReport::status`] is the worst severity across its checks."
-        ),
-    ]
-
-
-class StreamControlStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    enabled: bool
-
-
 class StreamRequest(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
@@ -512,9 +542,18 @@ class SystemStatus(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
+    boot: Annotated[
+        int,
+        Field(
+            description="Identifies this run of the firmware, as `current.boot` in `/api/logs`.\nA restart changes it, so a client compares it to prove one.",
+            ge=0,
+        ),
+    ]
     heap: HeapStatus
     nvs: NvsStatus
-    task_count: Annotated[int, Field(ge=0)]
+    task_count: Annotated[
+        int, Field(description="FreeRTOS tasks currently scheduled across both cores.", ge=0)
+    ]
     uptime_seconds: Annotated[int, Field(ge=0)]
 
 
@@ -523,29 +562,19 @@ class TargetSettingsRequest(BaseModel):
         extra="ignore",
     )
     target_host: Annotated[
-        str | None,
+        str,
         Field(
-            description="Hostname or IP without a scheme, port, or path. Empty clears the target.",
-            pattern="^[^:/]*$",
+            description="Hostname or IP without a scheme, port, path, or spaces. Empty clears\nthe target.",
+            pattern="^\\s*[^:/\\s]*\\s*$",
         ),
-    ] = None
-    target_port: Annotated[int | None, Field(ge=1)] = None
-
-
-class TargetStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    target_host: str
-    target_port: Annotated[int, Field(ge=0)]
-    transport: str
+    ]
+    target_port: Annotated[int | None, Field(ge=1, le=65535)] = None
 
 
 class TransportKeyResponse(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    contract_version: Annotated[int, Field(ge=0)]
     key_id: str
     psk: Annotated[
         str,
@@ -560,11 +589,10 @@ class TransportMode(RootModel[Literal["cleartext", "tls-psk"]]):
     root: Literal["cleartext", "tls-psk"]
 
 
-class TransportSettingsRequest(BaseModel):
+class TransportModeRequest(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    contract_version: Annotated[int, Field(ge=0)]
     mode: TransportMode
 
 
@@ -573,11 +601,9 @@ class TransportStatus(BaseModel):
         extra="ignore",
     )
     active_key_id: str | None = None
-    contract_version: Annotated[int, Field(ge=0)]
     mode: TransportMode
     pending_key_id: str | None = None
     pending_verified: bool
-    rollback_key_id: str | None = None
 
 
 class WifiSettingsRequest(BaseModel):
@@ -587,27 +613,41 @@ class WifiSettingsRequest(BaseModel):
     admin_key: Annotated[
         str | None,
         Field(
-            description="Generated 48-character lowercase-hex admin key. Empty preserves the\nstored key.",
-            pattern="^$|^[0-9a-f]{48}$",
+            description="Generated 48-character lowercase-hex admin key. Without one, the device\nkeeps the stored key.",
+            pattern="^[0-9a-f]{48}$",
         ),
     ] = None
+    open_network: Annotated[
+        bool | None,
+        Field(
+            description="Join `ssid` as an open network, without a password. The device then\njoins only an open network by that name."
+        ),
+    ] = False
     password: Annotated[
         str | None,
         Field(
-            description="WPA2 password: 8 to 63 bytes or a 64-digit hexadecimal PSK, without NUL.\nEmpty preserves the stored password; first commissioning requires one."
+            description="WPA2 password: 8 to 63 bytes or a 64-digit hexadecimal PSK, without NUL.\nWithout one, a protected network keeps the stored password and needs one\nto be stored. An open network takes none.",
+            max_length=64,
+            pattern="^(?:[\\u0001-\\u007F]{8,63}|[0-9A-Fa-f]{64}|[^\\u0000]*[^\\u0000-\\u007F][^\\u0000]*)$",
         ),
     ] = None
     ssid: Annotated[
         str,
-        Field(description="Wi-Fi network name: 1 to 32 UTF-8 bytes, without NUL.", min_length=1),
+        Field(
+            description="Wi-Fi network name: 1 to 32 UTF-8 bytes, without NUL.",
+            max_length=32,
+            min_length=1,
+            pattern="^[^\\u0000]*$",
+        ),
     ]
     target_host: Annotated[
         str | None,
         Field(
-            description="Optional bridge host set during first commissioning.", pattern="^[^:/]*$"
+            description="Optional bridge host set during first commissioning.",
+            pattern="^\\s*[^:/\\s]*\\s*$",
         ),
     ] = None
-    target_port: Annotated[int | None, Field(ge=1)] = None
+    target_port: Annotated[int | None, Field(ge=1, le=65535)] = None
 
 
 class WifiStatus(BaseModel):
@@ -616,10 +656,10 @@ class WifiStatus(BaseModel):
     )
     ap_ip: str
     hostname: str
+    join_failure: JoinFailure | None = None
     rssi_dbm: int
     ssid: str
     sta_ip: str
-    status: str
 
 
 class AudioProfile(BaseModel):
@@ -628,7 +668,7 @@ class AudioProfile(BaseModel):
     )
     audio: AudioSettings
     id: Annotated[str, Field(max_length=32, pattern="^[a-z0-9][a-z0-9-]*$")]
-    name: Annotated[str, Field(max_length=32)]
+    name: Annotated[str, Field(max_length=32, min_length=1)]
 
 
 class AudioProfileCatalog(BaseModel):
@@ -641,22 +681,29 @@ class AudioProfileCatalog(BaseModel):
     schema_version: Annotated[int, Field(ge=0)]
 
 
+class BridgesResponse(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    bridges: list[DiscoveredBridge]
+
+
 class Button(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
     active_low: Annotated[
-        bool | None,
+        bool,
         Field(
             description="`true` when the GPIO reads low while the button is held. The firmware\nenables the matching internal pull where the pin has one; input-only\npins (GPIO 34–39) rely on the board's own resistor."
         ),
-    ] = None
+    ]
     default_action: Annotated[
-        ButtonAction | None,
+        ButtonAction,
         Field(
             description="Action fired until the user assigns another, so a board author can ship\nuseful presses while leaving spare buttons inert."
         ),
-    ] = None
+    ]
     gpio: Annotated[int, Field(ge=0)]
     id: Annotated[
         str,
@@ -711,14 +758,14 @@ class Led(BaseModel):
         extra="ignore",
     )
     active_low: Annotated[
-        bool | None, Field(description="`true` when driving the GPIO low lights the LED.")
-    ] = None
+        bool, Field(description="`true` when driving the GPIO low lights the LED.")
+    ]
     default_role: Annotated[
-        LedRole | None,
+        LedRole,
         Field(
             description="Role applied until the user assigns another, so a board author can wire a\nstatus light while leaving decorative LEDs dark."
         ),
-    ] = None
+    ]
     gpio: Annotated[int, Field(ge=0)]
     id: Annotated[
         str,
@@ -729,40 +776,39 @@ class Led(BaseModel):
     label: Annotated[str, Field(description="Human-readable name the console shows for this LED.")]
 
 
-class LedCapabilityStatus(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    active_low: bool
-    default_role: LedRole
-    gpio: Annotated[int, Field(ge=0)]
-    id: str
-    label: str
-
-
 class SettingsResponse(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    adc_attenuation_db: Annotated[int, Field(ge=0)]
     analog_passthrough_enabled: bool
+    audio: AudioSettings
     auto_update_schedule: AutoUpdateScheduleRequest
     button_actions: Annotated[
         list[ButtonActionStatus],
         Field(description="The effective action of every board button, in descriptor order."),
     ]
-    config_source: str
     device_name: str
-    input_gain: Annotated[int, Field(ge=0)]
-    input_line: Annotated[int, Field(ge=0)]
     led_roles: Annotated[
         list[LedRoleStatus],
         Field(description="The effective role of every board LED, in descriptor order."),
+    ]
+    open_network: Annotated[
+        bool,
+        Field(description="The saved network is open: the device joins it without a password."),
     ]
     ssid: str
     target_host: str
     target_port: Annotated[int, Field(ge=0)]
     transport: TransportStatus
+
+
+class TargetStatus(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    target_host: str
+    target_port: Annotated[int, Field(ge=0)]
+    transport: TransportMode
 
 
 class Board(BaseModel):
@@ -774,11 +820,11 @@ class Board(BaseModel):
     ]
     analog_passthrough: AnalogPassthroughCapability | None = None
     buttons: Annotated[
-        list[Button] | None,
+        list[Button],
         Field(
             description="Board buttons the user can assign actions to, in console order. Empty\nwhen the board wires none."
         ),
-    ] = None
+    ]
     codec: Annotated[
         CodecSpec,
         Field(description="Codec driver and bus address needed to control line-in capture."),
@@ -800,33 +846,30 @@ class Board(BaseModel):
         ),
     ]
     leds: Annotated[
-        list[Led] | None,
+        list[Led],
         Field(
             description="Board LEDs the user can assign roles to, in console order. Empty when the\nboard wires none."
         ),
-    ] = None
-    name: Annotated[
-        str, Field(description="Human-readable board name, advertised in `/api/status`.")
     ]
+    name: Annotated[str, Field(description="Human-readable board name.")]
     pins: Annotated[
         PinMap, Field(description="ESP32 GPIO wiring for codec control and I2S capture.")
     ]
 
 
-class CapabilitiesStatus(BaseModel):
+class BoardCatalogResponse(BaseModel):
     model_config = ConfigDict(
         extra="ignore",
     )
-    adc_atten_max_db: Annotated[int, Field(ge=0)]
-    analog_passthrough: AnalogPassthroughCapabilityStatus | None = None
-    board: str
-    board_id: str
-    buttons: list[ButtonCapabilityStatus]
-    codec: CodecStatus
-    input_gain_max: Annotated[int, Field(ge=0)]
-    input_lines: list[InputLineStatus]
-    leds: list[LedCapabilityStatus]
-    pins: PinMapStatus
+    boards: list[Board]
+
+
+class BoardSettingsRequest(BaseModel):
+    model_config = ConfigDict(
+        extra="ignore",
+    )
+    board_id: str | None = None
+    descriptor: Board | None = None
 
 
 class StatusResponse(BaseModel):
@@ -836,29 +879,17 @@ class StatusResponse(BaseModel):
     analog_passthrough: AnalogPassthroughStatus
     audio: AudioStatus
     auth_required: bool
-    capabilities: CapabilitiesStatus
-    config_source: str
-    configuration_writable: bool
-    device_name: str
+    board: Annotated[Board, Field(description="The board that this boot runs on.")]
+    device_name: Annotated[str, Field(description="Friendly device name; empty when unnamed.")]
     diagnostics: DiagnosticsStatus
     firmware_variant: FirmwareVariant
     firmware_version: str
     health: HealthReport
     indicator: IndicatorStatus
-    metrics: MetricsStatus
-    mode: str
+    metrics: StreamMetrics
+    mode: DeviceMode
     ota: OtaStatus
     stream: StreamControlStatus
     system: SystemStatus
     target: TargetStatus
-    web_server: bool
     wifi: WifiStatus
-
-
-class BoardCatalogResponse(BaseModel):
-    model_config = ConfigDict(
-        extra="ignore",
-    )
-    boards: list[CapabilitiesStatus]
-    selected_board: CapabilitiesStatus
-    selected_board_id: str

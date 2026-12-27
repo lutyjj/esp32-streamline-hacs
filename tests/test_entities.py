@@ -107,7 +107,7 @@ async def test_audio_control_preserves_other_values(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
     await setup_integration(hass)
 
     await hass.services.async_call(
@@ -121,9 +121,9 @@ async def test_audio_control_preserves_other_values(
         call for call in aioclient_mock.mock_calls if call[1].path == "/api/settings/audio"
     )
     assert update[2] == {
-        "adc_attenuation_db": "9",
-        "input_gain": "40",
-        "input_line": "2",
+        "adc_attenuation_db": 9,
+        "input_gain": 40,
+        "input_line": 2,
     }
 
 
@@ -131,8 +131,8 @@ async def test_input_and_passthrough_controls_use_device_api(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/analog-passthrough", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/analog-passthrough", json={"ok": True})
     await setup_integration(hass)
 
     await hass.services.async_call(
@@ -153,20 +153,20 @@ async def test_input_and_passthrough_controls_use_device_api(
         for call in aioclient_mock.mock_calls
         if call[1].path == "/api/settings/analog-passthrough"
     )
-    assert audio[2]["input_line"] == "1"
-    assert passthrough[2] == {"enabled": "true"}
+    assert audio[2]["input_line"] == 1
+    assert passthrough[2] == {"enabled": True}
 
 
 async def test_duplicate_input_labels_remain_individually_selectable(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     status = device_status()
-    status["capabilities"]["input_lines"] = [
+    status["board"]["input_lines"] = [
         {"label": "Line", "line": 1},
         {"label": "Line", "line": 2},
     ]
     stub_device(aioclient_mock, status=status)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
     await setup_integration(hass)
 
     input_select = hass.states.get(INPUT_SELECT)
@@ -184,7 +184,7 @@ async def test_duplicate_input_labels_remain_individually_selectable(
     update = next(
         call for call in aioclient_mock.mock_calls if call[1].path == "/api/settings/audio"
     )
-    assert update[2]["input_line"] == "1"
+    assert update[2]["input_line"] == 1
 
 
 async def test_passthrough_switch_follows_board_capability(
@@ -201,7 +201,7 @@ async def test_update_schedule_is_persisted_and_refreshed(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/firmware", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/firmware", json={"ok": True})
     await setup_integration(hass)
 
     await hass.services.async_call(
@@ -231,7 +231,8 @@ async def test_firmware_update_entity_starts_guarded_ota_install(
         "update", "install", {"entity_id": FIRMWARE_UPDATE}, blocking=True
     )
 
-    assert any(call[1].path == "/api/ota/update" for call in aioclient_mock.mock_calls)
+    install = next(call for call in aioclient_mock.mock_calls if call[1].path == "/api/ota/update")
+    assert install[2] == {}
 
 
 async def test_encryption_and_ota_diagnostics_are_visible(
@@ -281,7 +282,7 @@ async def test_streaming_switch_pauses_and_resumes_the_bridge_stream(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/stream", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/stream", json={"ok": True})
     await setup_integration(hass)
 
     assert state_of(hass, STREAM_SWITCH) == STATE_ON
@@ -291,14 +292,14 @@ async def test_streaming_switch_pauses_and_resumes_the_bridge_stream(
     )
 
     stream = next(call for call in aioclient_mock.mock_calls if call[1].path == "/api/stream")
-    assert stream[2] == {"enabled": "false"}
+    assert stream[2] == {"enabled": False}
 
 
 async def test_button_action_selects_follow_the_board_and_persist(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/button", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/button", json={"ok": True})
     await setup_integration(hass)
 
     key1 = hass.states.get(KEY1_ACTION_SELECT)
@@ -324,7 +325,7 @@ async def test_button_selects_are_absent_on_a_board_without_buttons(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     status = device_status()
-    status["capabilities"]["buttons"] = []
+    status["board"]["buttons"] = []
     stub_device(aioclient_mock, status=status)
 
     await setup_integration(hass)
@@ -336,7 +337,7 @@ async def test_led_role_selects_follow_the_board_and_persist(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/led", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/led", json={"ok": True})
     await setup_integration(hass)
 
     led = hass.states.get(STATUS_LED_ROLE_SELECT)
@@ -362,7 +363,7 @@ async def test_led_selects_are_absent_on_a_board_without_leds(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     status = device_status()
-    status["capabilities"]["leds"] = []
+    status["board"]["leds"] = []
     stub_device(aioclient_mock, status=status)
 
     await setup_integration(hass)
@@ -374,8 +375,8 @@ async def test_audio_profile_select_activates_saved_profile_and_clears_on_manual
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio-profile", json={"ok": True})
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/audio-profiles/active", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
     await setup_integration(hass)
 
     profile = hass.states.get(AUDIO_PROFILE_SELECT)
@@ -391,7 +392,7 @@ async def test_audio_profile_select_activates_saved_profile_and_clears_on_manual
     )
 
     activated = next(
-        call for call in aioclient_mock.mock_calls if call[1].path == "/api/settings/audio-profile"
+        call for call in aioclient_mock.mock_calls if call[1].path == "/api/audio-profiles/active"
     )
     assert activated[2] == {"profile_id": "cd"}
     assert state_of(hass, AUDIO_PROFILE_SELECT) == "CD player"
@@ -427,7 +428,7 @@ async def test_duplicate_audio_profile_names_remain_individually_selectable(
         ],
     )
     stub_device(aioclient_mock, audio_profiles=profiles)
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio-profile", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/audio-profiles/active", json={"ok": True})
     await setup_integration(hass)
 
     select = hass.states.get(AUDIO_PROFILE_SELECT)
@@ -443,7 +444,7 @@ async def test_duplicate_audio_profile_names_remain_individually_selectable(
     )
 
     activated = next(
-        call for call in aioclient_mock.mock_calls if call[1].path == "/api/settings/audio-profile"
+        call for call in aioclient_mock.mock_calls if call[1].path == "/api/audio-profiles/active"
     )
     assert activated[2] == {"profile_id": "vinyl"}
 

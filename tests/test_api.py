@@ -42,33 +42,23 @@ async def test_status_parses_into_generated_model(
     assert status.metrics.playing is True
 
 
-async def test_audio_update_sends_generated_form(
+async def test_audio_update_sends_the_generated_model_as_json(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/audio", json={"ok": True})
 
     await client(hass, ADMIN_KEY).async_set_audio(2, 25, 3)
 
     method, _url, body, _headers = aioclient_mock.mock_calls[0]
-    assert method == "POST"
-    assert body == {"input_line": "2", "input_gain": "25", "adc_attenuation_db": "3"}
+    assert method == "PUT"
+    assert body == {"input_line": 2, "input_gain": 25, "adc_attenuation_db": 3}
 
 
-async def test_passthrough_boolean_is_lowercase_form_value(
-    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
-) -> None:
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/analog-passthrough", json={"ok": True})
-
-    await client(hass, ADMIN_KEY).async_set_analog_passthrough(True)
-
-    assert aioclient_mock.mock_calls[0][2] == {"enabled": "true"}
-
-
-async def test_update_operations_use_generated_forms(
+async def test_update_operations_send_generated_models(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     aioclient_mock.get(f"{DEVICE_URL}/api/settings", json=device_settings())
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/firmware", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/firmware", json={"ok": True})
     aioclient_mock.post(f"{DEVICE_URL}/api/ota/check", status=202, json={"started": True})
     aioclient_mock.post(f"{DEVICE_URL}/api/ota/update", status=202, json={"started": True})
 
@@ -80,6 +70,7 @@ async def test_update_operations_use_generated_forms(
 
     assert settings.auto_update_schedule.root == "daily"
     assert aioclient_mock.mock_calls[1][2] == {"auto_update_schedule": "weekly"}
+    assert aioclient_mock.mock_calls[3][2] == {}
 
 
 async def test_authenticated_call_without_key_fails_before_request(

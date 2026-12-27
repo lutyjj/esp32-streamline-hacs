@@ -11,7 +11,12 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.streamline.api import StreamLineDeviceClient
-from custom_components.streamline.const import BUTTON_ACTIONS, LED_ROLES, UPDATE_SCHEDULES
+from custom_components.streamline.const import (
+    BUTTON_ACTIONS,
+    LED_ROLES,
+    OTA_PHASES,
+    UPDATE_SCHEDULES,
+)
 
 from .device_payloads import (
     device_audio_profiles,
@@ -31,38 +36,37 @@ TRANSLATIONS: dict[str, Any] = json.loads(
 )
 
 SUPPORTED_OPERATIONS = {
+    "activate_audio_profile",
+    "check_for_update",
     "get_audio_profiles",
     "get_coredump",
     "get_settings",
     "get_status",
-    "ota_check",
-    "ota_update",
-    "restart",
+    "install_update",
+    "restart_device",
     "set_analog_passthrough",
     "set_audio",
-    "set_audio_profile",
     "set_button",
     "set_firmware",
     "set_led",
     "set_stream",
-    "unlock",
+    "unlock_device",
 }
 
 INTENTIONALLY_UNSUPPORTED_OPERATIONS = {
     "activate_transport_key": "transport encryption requires the coordinated bridge workflow",
     "discard_transport_key": "transport encryption requires the coordinated bridge workflow",
-    "factory_reset": "destructive device recovery stays in the device console",
-    "get_boards": "board selection stays in the device console",
-    "get_coredump_image": "a crash dump is an ELF image for espcoredump.py, not a device control",
+    "download_coredump": "a crash dump is an ELF image for espcoredump.py, not a device control",
+    "erase_coredump": "crash dump triage stays in the device console",
+    "factory_reset_device": "destructive device recovery stays in the device console",
     "get_health": "device status already embeds the health report",
     "get_logs": "the device log is console diagnostics, not a Home Assistant capability",
     "get_metrics": "device status already embeds the metrics used by Home Assistant",
     "get_openapi": "this development endpoint is not a Home Assistant capability",
-    "ota_rollback": "firmware recovery stays in the device console",
-    "post_coredump_erase": "crash dump triage stays in the device console",
+    "list_boards": "board selection stays in the device console",
+    "list_bridges": "bridge destination setup stays in the device console",
     "recover_transport": "transport recovery requires the coordinated bridge workflow",
-    "retire_transport_key": "transport encryption requires the coordinated bridge workflow",
-    "rollback_transport_key": "transport encryption requires the coordinated bridge workflow",
+    "roll_back_update": "firmware recovery stays in the device console",
     "set_admin_key": "credential management stays in the device console",
     "set_audio_profiles": "audio profile authoring stays in the device console",
     "set_board": "board selection stays in the device console",
@@ -160,6 +164,14 @@ def test_led_role_options_and_translations_match_openapi() -> None:
     assert set(translations) == set(contract_options)
 
 
+def test_ota_phase_options_and_translations_match_openapi() -> None:
+    contract_options = OPENAPI["components"]["schemas"]["OtaPhase"]["enum"]
+    translations = TRANSLATIONS["entity"]["sensor"]["ota_status"]["state"]
+
+    assert set(OTA_PHASES) == set(contract_options)
+    assert set(translations) == set(contract_options)
+
+
 def _operation_payload(operation_id: str) -> dict[str, Any]:
     """Return a contract-shaped response body for one supported operation."""
     match operation_id:
@@ -171,7 +183,7 @@ def _operation_payload(operation_id: str) -> dict[str, Any]:
             return device_audio_profiles()
         case "get_coredump":
             return device_coredump()
-        case "ota_check" | "ota_update":
+        case "check_for_update" | "install_update":
             return {"started": True}
         case _:
             return {"ok": True}
@@ -180,11 +192,12 @@ def _operation_payload(operation_id: str) -> dict[str, Any]:
 async def test_every_client_operation_matches_openapi_contract(
     hass: HomeAssistant, socket_enabled: None
 ) -> None:
-    """Pin hand-written method, path, and authentication facts to OpenAPI.
+    """Pin hand-written method, path, body, and authentication facts to OpenAPI.
 
     The device answers each operation the way the contract declares it, so a
-    call can only succeed by using the method and path OpenAPI names and by
-    proving the admin key wherever OpenAPI requires ``digest_auth``.
+    call can only succeed by using the method and path OpenAPI names, by
+    sending a JSON body exactly where OpenAPI requires one, and by proving the
+    admin key wherever OpenAPI requires ``digest_auth``.
     """
     operations = _operations()
     async with DigestDevice(ADMIN_KEY) as served_device:
@@ -197,6 +210,7 @@ async def test_every_client_operation_matches_openapi_contract(
                     path,
                     payload=_operation_payload(operation["operationId"]),
                     authenticated=_requires_digest(operation),
+                    takes_body="requestBody" in operation,
                     status=_success_status(operation),
                 )
 

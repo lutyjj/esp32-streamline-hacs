@@ -122,7 +122,7 @@ async def test_board_capability_change_refreshes_led_roles_and_audio_profiles(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     initial_status = device_status()
-    initial_status["capabilities"]["leds"] = []
+    initial_status["board"]["leds"] = []
     initial_settings = device_settings()
     initial_settings["led_roles"] = []
     stub_device(
@@ -145,7 +145,7 @@ async def test_board_capability_change_refreshes_led_roles_and_audio_profiles(
         json=device_audio_profiles(profiles=[]),
     )
     aioclient_mock.get(f"{DEVICE_URL}/api/coredump", json={"present": False, "size_bytes": 0})
-    aioclient_mock.post(f"{DEVICE_URL}/api/settings/led", json={"ok": True})
+    aioclient_mock.put(f"{DEVICE_URL}/api/settings/led", json={"ok": True})
 
     await coordinator.async_refresh()
     await hass.async_block_till_done()
@@ -167,7 +167,7 @@ async def test_rejected_control_write_starts_reauthentication(
     hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
 ) -> None:
     stub_device(aioclient_mock)
-    aioclient_mock.post(
+    aioclient_mock.put(
         f"{DEVICE_URL}/api/settings/audio",
         status=401,
         json=error_response("invalid admin key"),

@@ -32,7 +32,7 @@ async def async_setup_entry(
 
 
 def _passthrough_entities(entry: StreamLineConfigEntry) -> Iterable[Entity]:
-    if entry.runtime_data.status.capabilities.analog_passthrough is None:
+    if entry.runtime_data.status.board.analog_passthrough is None:
         return ()
     return (StreamLineAnalogPassthroughSwitch(entry),)
 
@@ -77,10 +77,7 @@ class StreamLineAnalogPassthroughSwitch(StreamLineWritableEntity, SwitchEntity):
     @property
     def available(self) -> bool:
         """Report unavailable when the selected board has no local output."""
-        return (
-            super().available
-            and self.coordinator.status.capabilities.analog_passthrough is not None
-        )
+        return super().available and self.coordinator.status.board.analog_passthrough is not None
 
     @property
     def is_on(self) -> bool:

@@ -6,7 +6,7 @@ the integration answers a challenge. These tests serve real responses over a
 loopback port instead, so the RFC 7616 exchange the firmware requires is
 proven rather than assumed.
 
-The rules mirror ``firmware/streamline/src/auth.rs``: one ``admin`` account in
+The rules mirror ``streamline-core``: one ``admin`` account in
 realm ``streamline``, SHA-256 with ``qop=auth``, a response hash bound to the
 request's method and URI, and a nonce count that must strictly increase.
 """
@@ -41,6 +41,7 @@ class _Route:
 
     payload: dict[str, Any]
     authenticated: bool
+    takes_body: bool
     status: int
 
 
@@ -80,10 +81,11 @@ class DigestDevice:
         *,
         payload: dict[str, Any],
         authenticated: bool,
+        takes_body: bool = False,
         status: int = 200,
     ) -> None:
         """Serve one device operation, with or without the digest gate."""
-        self._routes[method.upper(), path] = _Route(payload, authenticated, status)
+        self._routes[method.upper(), path] = _Route(payload, authenticated, takes_body, status)
 
     async def _serve(self, request: web.Request) -> web.Response:
         route = self._routes.get((request.method, request.path))
@@ -94,6 +96,8 @@ class DigestDevice:
             if verdict is not Verdict.AUTHORIZED:
                 return self._challenge(stale=verdict is Verdict.STALE)
             self.authenticated_paths.append(request.path)
+        if route.takes_body is not isinstance(await _json_body(request), dict):
+            return web.json_response(error_response("malformed request body"), status=400)
         self.served_requests.append((request.method, request.path))
         return web.json_response(route.payload, status=route.status)
 
@@ -152,6 +156,11 @@ class DigestDevice:
             return Verdict.DENIED
         self._highest_count = count
         return Verdict.AUTHORIZED
+
+
+async def _json_body(request: web.Request) -> object:
+    """Return the parsed request body, or nothing for a request without one."""
+    return await request.json() if request.can_read_body else None
 
 
 def _response_hash(

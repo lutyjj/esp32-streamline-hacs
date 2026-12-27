@@ -38,7 +38,7 @@ class StreamLineEntity(CoordinatorEntity[StreamLineCoordinator]):
             configuration_url=self.coordinator.client.device_url,
             identifiers={(DOMAIN, self._entry.entry_id)},
             manufacturer="ESP32 StreamLine",
-            model=status.capabilities.board,
+            model=status.board.name,
             name=status.device_name.strip() or self._entry.title,
             sw_version=status.firmware_version,
         )
@@ -51,8 +51,8 @@ def add_entities_when_supported(
 ) -> None:
     """Add board-dependent entities now, or on the poll that first reports them.
 
-    A board's capabilities are runtime state: selecting another board through
-    the device console changes them under a running entry.
+    The board is runtime state: selecting another one through the device
+    console changes it under a running entry.
     """
     if entities := list(build(entry)):
         async_add_entities(entities)
@@ -78,13 +78,9 @@ def add_entities_when_supported(
 
 
 class StreamLineWritableEntity(StreamLineEntity):
-    """Entity that requires a writable device and saved admin key."""
+    """Entity that requires a saved admin key."""
 
     @property
     def available(self) -> bool:
         """Report unavailable when authenticated configuration is impossible."""
-        return (
-            super().available
-            and self.coordinator.client.has_admin_key
-            and self.coordinator.status.configuration_writable
-        )
+        return super().available and self.coordinator.client.has_admin_key

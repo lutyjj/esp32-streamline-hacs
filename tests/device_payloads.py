@@ -35,7 +35,6 @@ def device_status(
     playing: bool = True,
     peak: int = 16384,
     admin_required: bool = True,
-    writable: bool = True,
     passthrough_capable: bool = True,
     passthrough_enabled: bool = False,
     latest_version: str = "",
@@ -48,9 +47,8 @@ def device_status(
     payload = copy.deepcopy(_STATUS_EXAMPLE)
     payload["device_name"] = name
     payload["auth_required"] = admin_required
-    payload["configuration_writable"] = writable
     if not passthrough_capable:
-        payload["capabilities"]["analog_passthrough"] = None
+        payload["board"]["analog_passthrough"] = None
     payload["analog_passthrough"] = {
         "active": passthrough_enabled,
         "enabled": passthrough_enabled,
@@ -113,7 +111,7 @@ def device_audio_profiles(
     selected_profiles = default_profiles if profiles is None else profiles
     payload = {
         "schema_version": 1,
-        "board_id": _STATUS_EXAMPLE["capabilities"]["board_id"],
+        "board_id": _STATUS_EXAMPLE["board"]["id"],
         "active_profile_id": active_profile_id if selected_profiles else None,
         "profiles": selected_profiles,
     }

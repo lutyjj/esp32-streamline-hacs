@@ -18,6 +18,7 @@ from homeassistant.const import (
     UnitOfTime,
 )
 
+from .const import OTA_PHASES
 from .entity import StreamLineEntity
 
 if TYPE_CHECKING:
@@ -30,30 +31,6 @@ if TYPE_CHECKING:
     from .models import StatusResponse
 
 PEAK_FULL_SCALE = 32768
-OTA_PHASES = (
-    "idle",
-    "checking",
-    "up-to-date",
-    "update-available",
-    "downloading",
-    "verifying",
-    "installed",
-    "failed",
-)
-
-
-def _pcm_encryption_state(status: StatusResponse) -> str:
-    """Map known transport modes without reporting an unknown mode as cleartext."""
-    if status.target.transport == "tls-psk":
-        return "enabled"
-    if status.target.transport == "cleartext":
-        return "disabled"
-    return "unknown"
-
-
-def _ota_phase(status: StatusResponse) -> str:
-    """Keep a future device phase inside the entity's declared enum."""
-    return status.ota.phase if status.ota.phase in OTA_PHASES else "unknown"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -98,17 +75,19 @@ SENSORS: tuple[StreamLineSensorDescription, ...] = (
         key="pcm_encryption",
         translation_key="pcm_encryption",
         device_class=SensorDeviceClass.ENUM,
-        options=["disabled", "enabled", "unknown"],
+        options=["disabled", "enabled"],
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_pcm_encryption_state,
+        value_fn=lambda status: (
+            "enabled" if status.target.transport.root == "tls-psk" else "disabled"
+        ),
     ),
     StreamLineSensorDescription(
         key="ota_status",
         translation_key="ota_status",
         device_class=SensorDeviceClass.ENUM,
-        options=[*OTA_PHASES, "unknown"],
+        options=list(OTA_PHASES),
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_ota_phase,
+        value_fn=lambda status: status.ota.phase.root,
         attributes_fn=lambda status: {
             "message": status.ota.message or None,
             "last_attempt": status.diagnostics.last_ota or None,

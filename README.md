@@ -40,9 +40,9 @@ Each ESP32 appears as one Home Assistant device.
 Streaming is runtime state: the device resumes streaming after a reboot, and
 the `toggle_stream` button action flips the same switch from the board.
 
-Board buttons, LEDs, and saved audio profiles come from the device's own
-capabilities and catalog, so an unadvertised capability gets no entity, and
-changes in the device console appear under a running entry.
+Buttons, LEDs, and audio profiles come from the board and the profiles that the
+device reports, so a board without an output or a button gets no entity for it,
+and changes in the device console appear under a running entry.
 
 Controls require the device admin key. Monitoring works without it.
 
@@ -51,14 +51,14 @@ staging, bridge enrollment, verification, and activation. Use the StreamLine
 device and bridge consoles for that workflow.
 
 Firmware installation uses the device's guarded OTA path. The ESP32 downloads
-the release, verifies its checksum, writes the inactive application slot, and
-reboots only after verification. Home Assistant never handles the image or the
+the release, writes it to the inactive application slot, verifies its signature,
+and only then reboots into it. Home Assistant never handles the image or the
 device credential.
 
 ## Requirements
 
 - Home Assistant 2026.7 or newer
-- ESP32 StreamLine firmware 0.15.0 or newer
+- ESP32 StreamLine firmware 0.23.0 or newer
 - Network access from Home Assistant to the device HTTP API
 - The device admin key for controls and firmware management
 

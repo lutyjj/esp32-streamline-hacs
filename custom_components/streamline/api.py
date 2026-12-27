@@ -20,13 +20,14 @@ from .models import (
     ActiveAudioProfileRequest,
     AnalogPassthroughSettingsRequest,
     AudioProfileCatalog,
-    AudioSettingsRequest,
+    AudioSettings,
     AutoUpdateScheduleRequest,
     ButtonAction,
     ButtonSettingsRequest,
     CoredumpResponse,
     ErrorResponse,
     FirmwareSettingsRequest,
+    InstallUpdateRequest,
     LedRole,
     LedSettingsRequest,
     SettingsResponse,
@@ -70,7 +71,7 @@ class StreamLineDeviceClient:
         return self._digest_auth is not None
 
     async def async_get_status(self) -> StatusResponse:
-        """Read device status, metrics, and capabilities."""
+        """Read device status, metrics, and the board."""
         return await self._request("GET", "/api/status", StatusResponse)
 
     async def async_get_settings(self) -> SettingsResponse:
@@ -94,11 +95,11 @@ class StreamLineDeviceClient:
     ) -> Ack:
         """Apply the complete audio-control tuple."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/settings/audio",
             Ack,
             authenticated=True,
-            form=AudioSettingsRequest(
+            body=AudioSettings(
                 input_line=input_line,
                 input_gain=input_gain,
                 adc_attenuation_db=adc_attenuation_db,
@@ -108,51 +109,51 @@ class StreamLineDeviceClient:
     async def async_set_audio_profile(self, profile_id: str) -> Ack:
         """Activate one saved audio profile by id."""
         return await self._request(
-            "POST",
-            "/api/settings/audio-profile",
+            "PUT",
+            "/api/audio-profiles/active",
             Ack,
             authenticated=True,
-            form=ActiveAudioProfileRequest(profile_id=profile_id),
+            body=ActiveAudioProfileRequest(profile_id=profile_id),
         )
 
     async def async_set_analog_passthrough(self, enabled: bool) -> Ack:
         """Enable or disable the board's local analog output."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/settings/analog-passthrough",
             Ack,
             authenticated=True,
-            form=AnalogPassthroughSettingsRequest(enabled=enabled),
+            body=AnalogPassthroughSettingsRequest(enabled=enabled),
         )
 
     async def async_set_stream(self, enabled: bool) -> Ack:
         """Pause or resume streaming to the bridge."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/stream",
             Ack,
             authenticated=True,
-            form=StreamRequest(enabled=enabled),
+            body=StreamRequest(enabled=enabled),
         )
 
     async def async_set_button(self, button_id: str, action: str) -> Ack:
-        """Assign one board button, named by its capabilities id, a new action."""
+        """Assign one button of the board, named by its id, a new action."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/settings/button",
             Ack,
             authenticated=True,
-            form=ButtonSettingsRequest(id=button_id, action=ButtonAction.model_validate(action)),
+            body=ButtonSettingsRequest(id=button_id, action=ButtonAction.model_validate(action)),
         )
 
     async def async_set_led(self, led_id: str, role: str) -> Ack:
-        """Assign one board LED, named by its capabilities id, a new role."""
+        """Assign one LED of the board, named by its id, a new role."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/settings/led",
             Ack,
             authenticated=True,
-            form=LedSettingsRequest(id=led_id, role=LedRole.model_validate(role)),
+            body=LedSettingsRequest(id=led_id, role=LedRole.model_validate(role)),
         )
 
     async def async_restart(self) -> Ack:
@@ -162,11 +163,11 @@ class StreamLineDeviceClient:
     async def async_set_update_schedule(self, schedule: str) -> Ack:
         """Set the device's automatic firmware update schedule."""
         return await self._request(
-            "POST",
+            "PUT",
             "/api/settings/firmware",
             Ack,
             authenticated=True,
-            form=FirmwareSettingsRequest(
+            body=FirmwareSettingsRequest(
                 auto_update_schedule=AutoUpdateScheduleRequest.model_validate(schedule)
             ),
         )
@@ -177,7 +178,13 @@ class StreamLineDeviceClient:
 
     async def async_install_firmware_update(self) -> Ack:
         """Ask the device to install its latest firmware release."""
-        return await self._request("POST", "/api/ota/update", Ack, authenticated=True)
+        return await self._request(
+            "POST",
+            "/api/ota/update",
+            Ack,
+            authenticated=True,
+            body=InstallUpdateRequest(),
+        )
 
     async def _request[ModelT: BaseModel](
         self,
@@ -186,7 +193,7 @@ class StreamLineDeviceClient:
         response_model: type[ModelT],
         *,
         authenticated: bool = False,
-        form: BaseModel | None = None,
+        body: BaseModel | None = None,
     ) -> ModelT:
         middlewares: tuple[ClientMiddlewareType, ...] = ()
         if authenticated:
@@ -197,7 +204,7 @@ class StreamLineDeviceClient:
             async with self._session.request(
                 method,
                 self._base_url.with_path(path),
-                data=_form_data(form) if form is not None else None,
+                json=body.model_dump(mode="json", exclude_unset=True) if body is not None else None,
                 middlewares=middlewares,
                 timeout=REQUEST_TIMEOUT,
             ) as response:
@@ -211,15 +218,6 @@ class StreamLineDeviceClient:
         except ValueError as exc:
             raise StreamLineApiError("device returned invalid JSON") from exc
         return _validate(response_model, payload)
-
-
-def _form_data(model: BaseModel) -> dict[str, str]:
-    """Encode a generated request model as an HTML form."""
-    values = model.model_dump(mode="json")
-    return {
-        key: str(value).lower() if isinstance(value, bool) else str(value)
-        for key, value in values.items()
-    }
 
 
 async def _response_error(response: ClientResponse) -> StreamLineApiError:

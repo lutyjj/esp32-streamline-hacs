@@ -23,8 +23,8 @@ if TYPE_CHECKING:
     from .coordinator import StreamLineConfigEntry
     from .models import (
         AudioProfileCatalog,
-        ButtonCapabilityStatus,
-        LedCapabilityStatus,
+        Button,
+        Led,
         StatusResponse,
     )
 
@@ -50,14 +50,12 @@ def _audio_profile_entities(entry: StreamLineConfigEntry) -> Iterable[Entity]:
 def _button_entities(entry: StreamLineConfigEntry) -> Iterable[Entity]:
     return [
         StreamLineButtonActionSelect(entry, button)
-        for button in entry.runtime_data.status.capabilities.buttons
+        for button in entry.runtime_data.status.board.buttons
     ]
 
 
 def _led_entities(entry: StreamLineConfigEntry) -> Iterable[Entity]:
-    return [
-        StreamLineLedRoleSelect(entry, led) for led in entry.runtime_data.status.capabilities.leds
-    ]
+    return [StreamLineLedRoleSelect(entry, led) for led in entry.runtime_data.status.board.leds]
 
 
 class StreamLineInputSelect(StreamLineWritableEntity, SelectEntity):
@@ -125,7 +123,7 @@ class StreamLineButtonActionSelect(StreamLineWritableEntity, SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "button_action"
 
-    def __init__(self, entry: StreamLineConfigEntry, button: ButtonCapabilityStatus) -> None:
+    def __init__(self, entry: StreamLineConfigEntry, button: Button) -> None:
         super().__init__(entry, f"button:{button.id}")
         self._button_id = button.id
         self._attr_options = list(BUTTON_ACTIONS)
@@ -135,7 +133,7 @@ class StreamLineButtonActionSelect(StreamLineWritableEntity, SelectEntity):
     def available(self) -> bool:
         """Report unavailable once a board stops advertising this button."""
         return super().available and any(
-            button.id == self._button_id for button in self.coordinator.status.capabilities.buttons
+            button.id == self._button_id for button in self.coordinator.status.board.buttons
         )
 
     @property
@@ -164,7 +162,7 @@ class StreamLineLedRoleSelect(StreamLineWritableEntity, SelectEntity):
     _attr_entity_category = EntityCategory.CONFIG
     _attr_translation_key = "led_role"
 
-    def __init__(self, entry: StreamLineConfigEntry, led: LedCapabilityStatus) -> None:
+    def __init__(self, entry: StreamLineConfigEntry, led: Led) -> None:
         super().__init__(entry, f"led:{led.id}")
         self._led_id = led.id
         self._attr_options = list(LED_ROLES)
@@ -174,7 +172,7 @@ class StreamLineLedRoleSelect(StreamLineWritableEntity, SelectEntity):
     def available(self) -> bool:
         """Report unavailable once a board stops advertising this LED."""
         return super().available and any(
-            led.id == self._led_id for led in self.coordinator.status.capabilities.leds
+            led.id == self._led_id for led in self.coordinator.status.board.leds
         )
 
     @property
@@ -244,7 +242,7 @@ class StreamLineAudioProfileSelect(StreamLineWritableEntity, SelectEntity):
 
 def _input_options(status: StatusResponse) -> dict[str, int]:
     """Map unique display labels to device-owned input line identifiers."""
-    return _unique_options((item.label, item.line) for item in status.capabilities.input_lines)
+    return _unique_options((item.label, item.line) for item in status.board.input_lines)
 
 
 def _audio_profile_options(catalog: AudioProfileCatalog) -> dict[str, str]:

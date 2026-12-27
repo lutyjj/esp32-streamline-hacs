@@ -132,7 +132,6 @@
           "failed": "Failed",
           "idle": "Idle",
           "installed": "Installed",
-          "unknown": "Unknown",
           "up-to-date": "Up to date",
           "update-available": "Update available",
           "verifying": "Verifying"
@@ -142,8 +141,7 @@
         "name": "PCM encryption",
         "state": {
           "disabled": "Disabled",
-          "enabled": "Enabled",
-          "unknown": "Unknown"
+          "enabled": "Enabled"
         }
       },
       "peak_level": {

@@ -12,7 +12,7 @@ GENERATED_MODELS := .models.generated.py
 MANIFEST := $(SOURCE)/manifest.json
 # Generate models and test payloads from one immutable device contract.
 # Advance this pin and regenerate the models together.
-STREAMLINE_CONTRACT_REF := 731e69e28b9898088b038a11c51c6f0de22d2c2a
+STREAMLINE_CONTRACT_REF := a66e1d401c340196d69635982ab7475d9e11614e
 STREAMLINE_REF ?= $(STREAMLINE_CONTRACT_REF)
 OPENAPI_URL := https://raw.githubusercontent.com/lutyjj/esp32-streamline/$(STREAMLINE_REF)/docs/openapi.json
 # Rules the contract's own prose, carried into generated docstrings, cannot

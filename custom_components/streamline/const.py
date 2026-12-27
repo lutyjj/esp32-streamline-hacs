@@ -5,7 +5,7 @@ from typing import cast, get_args
 
 from homeassistant.const import Platform
 
-from .models import AutoUpdateScheduleRequest, ButtonAction, LedRole
+from .models import AutoUpdateScheduleRequest, ButtonAction, LedRole, OtaPhase
 
 DOMAIN = "streamline"
 CONF_DEVICE_URL = "device_url"
@@ -16,6 +16,7 @@ UPDATE_SCHEDULES = cast(
 )
 BUTTON_ACTIONS = cast("tuple[str, ...]", get_args(ButtonAction.model_fields["root"].annotation))
 LED_ROLES = cast("tuple[str, ...]", get_args(LedRole.model_fields["root"].annotation))
+OTA_PHASES = cast("tuple[str, ...]", get_args(OtaPhase.model_fields["root"].annotation))
 
 PLATFORMS = [
     Platform.BINARY_SENSOR,
