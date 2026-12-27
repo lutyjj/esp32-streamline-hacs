@@ -19,6 +19,10 @@ updates:
     patterns:
       - "*"
     multi-ecosystem-group: integration
+    ignore:
+      # Home Assistant decides which Python it runs on.
+      - dependency-name: python
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /
