@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0](https://github.com/lutyjj/esp32-streamline-hacs/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### ⚠ BREAKING CHANGES
+
+* this version needs firmware 0.23.0 or newer.
+
+### Features
+
+* use the device API of firmware 0.23 ([3024e2f](https://github.com/lutyjj/esp32-streamline-hacs/commit/3024e2fec106967c872c3d5288493a56335d5c71))
+
 ## [0.4.0](https://github.com/lutyjj/esp32-streamline-hacs/compare/v0.3.1...v0.4.0) (2026-11-13)
 
 
